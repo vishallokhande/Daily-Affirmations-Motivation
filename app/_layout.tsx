@@ -41,6 +41,7 @@ import OfflineBanner from '@/components/OfflineBanner'
 import OfflineOverlay from '@/components/OfflineOverlay'
 import { Text } from '@/components/ui/Text'
 import { BG } from '@/lib/theme'
+import { getLocalAuthState, LOCAL_AUTH_EVENTS } from '@/lib/localAuth'
 
 // ─── Error boundary ───────────────────────────────────────────────────────────
 // React requires a class component to catch render errors — hooks cannot do this.
@@ -146,9 +147,25 @@ function RootLayout() {
     configureRevenueCat()
 
     if (!isSupabaseEnabled) {
-      // No credentials — stay on landing page, no errors thrown
-      setIsAuthed(false)
-      return
+      // No Supabase credentials — use local AsyncStorage auth instead
+      getLocalAuthState().then(({ isAuthed: authed, onboardingCompleted: onboarded }) => {
+        setIsAuthed(authed)
+        setOnboardingCompleted(authed ? onboarded : null)
+      })
+
+      // Listen for local auth events emitted by login / onboarding screens
+      const subIn  = DeviceEventEmitter.addListener(LOCAL_AUTH_EVENTS.signIn, () => {
+        setIsAuthed(true)
+        setOnboardingCompleted(false)
+      })
+      const subOut = DeviceEventEmitter.addListener(LOCAL_AUTH_EVENTS.signOut, () => {
+        setIsAuthed(false)
+        setOnboardingCompleted(null)
+      })
+      const subOnb = DeviceEventEmitter.addListener(LOCAL_AUTH_EVENTS.onboarded, () => {
+        setOnboardingCompleted(true)
+      })
+      return () => { subIn.remove(); subOut.remove(); subOnb.remove() }
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -248,6 +265,7 @@ function RootLayout() {
                         Accessible only when signed in + onboarding done. */}
                         <Stack.Protected guard={!!isAuthed && onboardingCompleted === true}>
                           <Stack.Screen name="(tabs)" />
+                          <Stack.Screen name="category/[id]" />
                           <Stack.Screen name="detail/[id]" />
                           <Stack.Screen name="settings" />
                           <Stack.Screen name="support" />

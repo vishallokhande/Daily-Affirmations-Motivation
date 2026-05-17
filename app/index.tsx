@@ -13,370 +13,236 @@ import Animated, {
     Easing,
 } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Ionicons } from '@expo/vector-icons'
 import { Text } from '@/components/ui/Text'
-import { ACCENT, ACCENT_DIM, BG, BORDER } from '@/lib/theme'
-import { APP_NAME, APP_TAGLINE, APP_DESCRIPTION } from '@/lib/constants'
-import { adjustBrightness } from '@/lib/utils'
+import { ACCENT, ACCENT_DIM, ACCENT_BORDER, BG, BORDER } from '@/lib/theme'
+import { APP_NAME, APP_TAGLINE } from '@/lib/constants'
 
 const { width: SW, height: SH } = Dimensions.get('window')
 
-// ─── Feature items shown on the landing page ──────────────────────────────────
-// Update these to match your app's value props.
-const FEATURES = [
-    { icon: 'shield-checkmark-outline' as const, title: 'Secure by Default', desc: 'End-to-end encrypted auth' },
-    { icon: 'flash-outline' as const, title: 'Blazing Fast', desc: 'Optimized for performance' },
-    { icon: 'cloud-done-outline' as const, title: 'Always in Sync', desc: 'Real-time data across devices' },
+// ─── Decorative floating affirmation previews ─────────────────────────────────
+const PREVIEW_CARDS = [
+    { text: 'I am worthy of all the love and joy life has to offer.', gradient: ['#1e1b4b', '#7c3aed'] as [string,string] },
+    { text: 'I am grateful for the miracle of this beautiful new day.', gradient: ['#4a0520', '#db2777'] as [string,string] },
+    { text: 'I am healthy, strong, and radiating vibrant energy.', gradient: ['#052e16', '#16a34a'] as [string,string] },
 ]
 
 export default function LandingScreen() {
     const insets = useSafeAreaInsets()
 
-    // ── Animations ──
-    const headerY = useSharedValue(-20)
-    const headerOpacity = useSharedValue(0)
-    const heroScale = useSharedValue(0.88)
-    const heroOpacity = useSharedValue(0)
-    const featuresY = useSharedValue(30)
-    const featuresOpacity = useSharedValue(0)
-    const footerOpacity = useSharedValue(0)
-    const orbOneY = useSharedValue(0)
-    const orbTwoY = useSharedValue(0)
+    const titleY   = useSharedValue(40)
+    const titleOp  = useSharedValue(0)
+    const cardsY   = useSharedValue(60)
+    const cardsOp  = useSharedValue(0)
+    const subY     = useSharedValue(30)
+    const subOp    = useSharedValue(0)
+    const ctaOp    = useSharedValue(0)
+    const orbOneY  = useSharedValue(0)
+    const orbTwoY  = useSharedValue(0)
+    const glowPulse = useSharedValue(0.6)
 
     useEffect(() => {
-        // Header slides down
-        headerY.value = withSpring(0, { damping: 16, stiffness: 120 })
-        headerOpacity.value = withTiming(1, { duration: 500 })
+        titleY.value  = withSpring(0,  { damping: 18, stiffness: 100 })
+        titleOp.value = withTiming(1,  { duration: 600 })
+        cardsY.value  = withDelay(200, withSpring(0,  { damping: 16, stiffness: 90 }))
+        cardsOp.value = withDelay(200, withTiming(1,  { duration: 600 }))
+        subY.value    = withDelay(400, withSpring(0,  { damping: 18, stiffness: 100 }))
+        subOp.value   = withDelay(400, withTiming(1,  { duration: 500 }))
+        ctaOp.value   = withDelay(700, withTiming(1,  { duration: 500 }))
 
-        // Hero
-        heroScale.value = withDelay(180, withSpring(1, { damping: 14, stiffness: 100 }))
-        heroOpacity.value = withDelay(180, withTiming(1, { duration: 550 }))
-
-        // Features
-        featuresY.value = withDelay(380, withSpring(0, { damping: 16, stiffness: 110 }))
-        featuresOpacity.value = withDelay(380, withTiming(1, { duration: 480 }))
-
-        // Footer
-        footerOpacity.value = withDelay(550, withTiming(1, { duration: 500 }))
-
-        // Floating orbs
         orbOneY.value = withRepeat(
             withSequence(
-                withTiming(-16, { duration: 3400, easing: Easing.inOut(Easing.sin) }),
-                withTiming(0, { duration: 3400, easing: Easing.inOut(Easing.sin) })
+                withTiming(-20, { duration: 4200, easing: Easing.inOut(Easing.sin) }),
+                withTiming(0,   { duration: 4200, easing: Easing.inOut(Easing.sin) })
             ), -1, true
         )
         orbTwoY.value = withRepeat(
             withSequence(
-                withTiming(14, { duration: 2800, easing: Easing.inOut(Easing.sin) }),
-                withTiming(0, { duration: 2800, easing: Easing.inOut(Easing.sin) })
+                withTiming(18,  { duration: 3600, easing: Easing.inOut(Easing.sin) }),
+                withTiming(0,   { duration: 3600, easing: Easing.inOut(Easing.sin) })
+            ), -1, true
+        )
+        glowPulse.value = withRepeat(
+            withSequence(
+                withTiming(1,   { duration: 2000, easing: Easing.inOut(Easing.sin) }),
+                withTiming(0.5, { duration: 2000, easing: Easing.inOut(Easing.sin) })
             ), -1, true
         )
     }, [])
 
-    const headerStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: headerY.value }],
-        opacity: headerOpacity.value,
-    }))
-    const heroStyle = useAnimatedStyle(() => ({
-        transform: [{ scale: heroScale.value }],
-        opacity: heroOpacity.value,
-    }))
-    const featuresStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: featuresY.value }],
-        opacity: featuresOpacity.value,
-    }))
-    const footerStyle = useAnimatedStyle(() => ({ opacity: footerOpacity.value }))
+    const titleStyle  = useAnimatedStyle(() => ({ transform: [{ translateY: titleY.value }], opacity: titleOp.value }))
+    const cardsStyle  = useAnimatedStyle(() => ({ transform: [{ translateY: cardsY.value }], opacity: cardsOp.value }))
+    const subStyle    = useAnimatedStyle(() => ({ transform: [{ translateY: subY.value }], opacity: subOp.value }))
+    const ctaStyle    = useAnimatedStyle(() => ({ opacity: ctaOp.value }))
     const orbOneStyle = useAnimatedStyle(() => ({ transform: [{ translateY: orbOneY.value }] }))
     const orbTwoStyle = useAnimatedStyle(() => ({ transform: [{ translateY: orbTwoY.value }] }))
+    const glowStyle   = useAnimatedStyle(() => ({ opacity: glowPulse.value }))
 
     return (
-        <View style={s.root}>
+        <View style={[s.root, { paddingTop: insets.top }]}>
             {/* Background gradient */}
             <LinearGradient
                 pointerEvents="none"
-                colors={[BG, '#0b1414', '#081010', BG]}
-                locations={[0, 0.3, 0.6, 1]}
+                colors={[BG, '#0D0A1E', '#110A20', BG]}
+                locations={[0, 0.3, 0.65, 1]}
                 style={StyleSheet.absoluteFillObject}
             />
 
-            {/* Floating decorative orbs */}
+            {/* Floating glow orbs */}
             <Animated.View pointerEvents="none" style={[s.orbOne, orbOneStyle]} />
             <Animated.View pointerEvents="none" style={[s.orbTwo, orbTwoStyle]} />
+            <Animated.View pointerEvents="none" style={[s.glowCenter, glowStyle]} />
 
-            {/* ── Rounded header bar ── */}
-            <Animated.View style={[s.headerOuter, { marginTop: insets.top + 10 }, headerStyle]}>
-                <View style={s.headerBar}>
-                    {/* Left — logo + name */}
-                    <View style={s.headerLeft}>
-                        <LinearGradient
-                            colors={[adjustBrightness(ACCENT, 20), ACCENT]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            style={s.headerLogo}
-                        >
-                            <Text style={s.headerLogoText}>{APP_NAME.charAt(0)}</Text>
-                        </LinearGradient>
-                        <Text style={s.headerAppName}>{APP_NAME}</Text>
-                    </View>
-
-                    {/* Right — Get Started button */}
-                    <Pressable
-                        onPress={() => router.push('/(auth)/login')}
-                        style={({ pressed }) => [s.headerCta, pressed && { opacity: 0.82, transform: [{ scale: 0.97 }] }]}
-                    >
-                        <LinearGradient
-                            colors={[ACCENT, adjustBrightness(ACCENT, -18)]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={s.headerCtaGrad}
-                        >
-                            <Text style={s.headerCtaText}>Get Started</Text>
-                        </LinearGradient>
-                    </Pressable>
+            {/* ── Logo bar ── */}
+            <Animated.View style={[s.logoBar, titleStyle]}>
+                <LinearGradient
+                    colors={['#7c3aed', '#8B5CF6', '#A78BFA']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                    style={s.logoGem}
+                >
+                    <Text style={s.logoEmoji}>✦</Text>
+                </LinearGradient>
+                <Text style={s.logoName}>{APP_NAME}</Text>
+                <View style={s.logoBadge}>
+                    <Text style={s.logoBadgeText}>Daily Affirmations</Text>
                 </View>
             </Animated.View>
 
-            {/* ── Hero section ── */}
-            <Animated.View style={[s.heroWrap, heroStyle]}>
-                <Text style={s.heroTitle}>{APP_NAME}</Text>
+            {/* ── Hero text ── */}
+            <Animated.View style={[s.heroWrap, titleStyle]}>
+                <Text style={s.heroTitle}>
+                    {'Speak it.\nBelieve it.\n'}
+                    <Text style={s.heroAccent}>Become it.</Text>
+                </Text>
                 <Text style={s.heroTagline}>{APP_TAGLINE}</Text>
-                <Text style={s.heroDesc}>{APP_DESCRIPTION}</Text>
             </Animated.View>
 
-            {/* ── Feature highlights ── */}
-            <Animated.View style={[s.featuresWrap, featuresStyle]}>
-                {FEATURES.map((feat, i) => (
-                    <View key={i} style={s.featureRow}>
-                        <View style={s.featureIconWrap}>
-                            <Ionicons name={feat.icon} size={18} color={ACCENT} />
-                        </View>
-                        <View style={s.featureTextWrap}>
-                            <Text style={s.featureTitle}>{feat.title}</Text>
-                            <Text style={s.featureDesc}>{feat.desc}</Text>
-                        </View>
+            {/* ── Preview cards stack ── */}
+            <Animated.View style={[s.cardsStack, cardsStyle]}>
+                {PREVIEW_CARDS.map((card, i) => (
+                    <View key={i} style={[s.previewCard, {
+                        top: i * 14,
+                        zIndex: PREVIEW_CARDS.length - i,
+                        transform: [
+                            { rotate: `${(i - 1) * 3}deg` },
+                            { scale: 1 - i * 0.04 },
+                        ],
+                    }]}>
+                        <LinearGradient
+                            colors={card.gradient}
+                            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                            style={s.previewCardGrad}
+                        >
+                            <Text style={s.quoteMarks}>"</Text>
+                            <Text style={s.previewCardText}>{card.text}</Text>
+                        </LinearGradient>
                     </View>
                 ))}
             </Animated.View>
 
-            {/* ── Footer ── */}
-            <Animated.View style={[s.footer, footerStyle, { paddingBottom: insets.bottom + 20 }]}>
+            {/* ── Value props ── */}
+            <Animated.View style={[s.pillsRow, subStyle]}>
+                {['200+ Affirmations', 'Streak Tracker', 'Daily Reminder'].map((label) => (
+                    <View key={label} style={s.pill}>
+                        <Text style={s.pillText}>{label}</Text>
+                    </View>
+                ))}
+            </Animated.View>
+
+            {/* ── CTA ── */}
+            <Animated.View style={[s.ctaWrap, ctaStyle, { paddingBottom: insets.bottom + 16 }]}>
                 <Pressable
                     onPress={() => router.push('/(auth)/login')}
-                    hitSlop={8}
-                    style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+                    style={({ pressed }) => [s.ctaBtn, pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] }]}
                 >
-                    <Text style={s.signInText}>Already have an account? <Text style={s.signInLink}>Sign in</Text></Text>
+                    <LinearGradient
+                        colors={['#7c3aed', '#8B5CF6', '#a855f7']}
+                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                        style={s.ctaGrad}
+                    >
+                        <Text style={s.ctaBtnText}>Begin Your Journey  →</Text>
+                    </LinearGradient>
                 </Pressable>
 
-                <Text style={s.legal}>
-                    By continuing you agree to our{' '}
-                    <Text onPress={() => router.push('/terms')} style={s.legalLink}>Terms</Text>
-                    {' '}and{' '}
-                    <Text onPress={() => router.push('/privacy')} style={s.legalLink}>Privacy Policy</Text>
+                <Text style={s.legalText}>
+                    Free to use · No account required ·{' '}
+                    <Text onPress={() => router.push('/privacy')} style={s.legalLink}>Privacy</Text>
                 </Text>
             </Animated.View>
         </View>
     )
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const s = StyleSheet.create({
-    root: {
-        flex: 1,
-        backgroundColor: BG,
-    },
+    root: { flex: 1, backgroundColor: BG },
 
-    // Floating orbs
     orbOne: {
-        position: 'absolute',
-        right: -SW * 0.25,
-        top: SH * 0.06,
-        width: SW * 0.72,
-        height: SW * 0.72,
-        borderRadius: 999,
-        backgroundColor: `${ACCENT}14`,
+        position: 'absolute', right: -SW * 0.3, top: SH * 0.08,
+        width: SW * 0.8, height: SW * 0.8, borderRadius: 999,
+        backgroundColor: 'rgba(139,92,246,0.12)',
     },
     orbTwo: {
-        position: 'absolute',
-        left: -SW * 0.32,
-        bottom: SH * 0.18,
-        width: SW * 0.66,
-        height: SW * 0.66,
-        borderRadius: 999,
-        backgroundColor: `${ACCENT}0C`,
+        position: 'absolute', left: -SW * 0.35, bottom: SH * 0.15,
+        width: SW * 0.7, height: SW * 0.7, borderRadius: 999,
+        backgroundColor: 'rgba(168,85,247,0.08)',
+    },
+    glowCenter: {
+        position: 'absolute', alignSelf: 'center', top: SH * 0.3,
+        width: SW * 0.6, height: SW * 0.6, borderRadius: 999,
+        backgroundColor: 'rgba(139,92,246,0.06)',
     },
 
-    // ── Rounded header bar ──
-    headerOuter: {
-        alignItems: 'center',
-        paddingHorizontal: 20,
+    logoBar: {
+        flexDirection: 'row', alignItems: 'center', gap: 10,
+        paddingHorizontal: 24, paddingTop: 20, paddingBottom: 4,
     },
-    headerBar: {
-        width: '95%',
-        height: 58,
-        borderRadius: 999,
-        backgroundColor: 'rgba(255,255,255,0.06)',
-        borderWidth: 1,
-        borderColor: BORDER,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingLeft: 6,
-        paddingRight: 6,
+    logoGem: {
+        width: 34, height: 34, borderRadius: 10,
+        alignItems: 'center', justifyContent: 'center',
     },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
+    logoEmoji: { fontSize: 16, color: '#fff', fontWeight: '800' },
+    logoName: { color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+    logoBadge: {
+        backgroundColor: ACCENT_DIM, borderWidth: 1, borderColor: ACCENT_BORDER,
+        borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3,
     },
-    headerLogo: {
-        width: 36,
-        height: 36,
-        borderRadius: 999,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerLogoText: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#fff',
-    },
-    headerAppName: {
-        color: '#fff',
-        fontSize: 15,
-        fontWeight: '700',
-        letterSpacing: 0.1,
-    },
-    headerCta: {
-        borderRadius: 999,
-        overflow: 'hidden',
-    },
-    headerCtaGrad: {
-        paddingHorizontal: 18,
-        paddingVertical: 9,
-        borderRadius: 999,
-    },
-    headerCtaText: {
-        color: '#fff',
-        fontSize: 13,
-        fontWeight: '700',
-        letterSpacing: 0.2,
-    },
+    logoBadgeText: { color: ACCENT, fontSize: 10, fontWeight: '700', letterSpacing: 0.4 },
 
-    // Hero
-    heroWrap: {
-        paddingHorizontal: 24,
-        paddingTop: 36,
-        gap: 10,
+    heroWrap: { paddingHorizontal: 24, paddingTop: 20, gap: 10 },
+    heroTitle: { color: '#fff', fontSize: 42, fontWeight: '800', letterSpacing: -1.2, lineHeight: 50 },
+    heroAccent: { color: ACCENT },
+    heroTagline: { color: 'rgba(255,255,255,0.45)', fontSize: 15, lineHeight: 22, maxWidth: 300 },
+
+    cardsStack: {
+        height: 180, marginHorizontal: 24, marginTop: 28,
+        position: 'relative',
     },
-    iconOuter: {
-        width: 64,
-        height: 64,
+    previewCard: {
+        position: 'absolute', left: 0, right: 0,
+        borderRadius: 20, overflow: 'hidden',
+        shadowColor: '#8B5CF6', shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4, shadowRadius: 20, elevation: 12,
+    },
+    previewCardGrad: {
+        padding: 22, minHeight: 140, justifyContent: 'flex-end',
         borderRadius: 20,
-        overflow: 'hidden',
-        marginBottom: 6,
-        shadowColor: ACCENT,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.35,
-        shadowRadius: 14,
-        elevation: 8,
     },
-    iconGradient: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    iconLetter: {
-        fontSize: 28,
-        fontWeight: '800',
-        color: '#fff',
-    },
-    heroTitle: {
-        color: '#fff',
-        fontSize: 34,
-        fontWeight: '800',
-        letterSpacing: -0.8,
-        lineHeight: 40,
-    },
-    heroTagline: {
-        color: ACCENT,
-        fontSize: 15,
-        fontWeight: '600',
-        letterSpacing: 0.1,
-    },
-    heroDesc: {
-        color: 'rgba(255,255,255,0.48)',
-        fontSize: 14,
-        lineHeight: 21,
-        maxWidth: 320,
-        marginTop: 2,
-    },
+    quoteMarks: { color: 'rgba(255,255,255,0.3)', fontSize: 48, lineHeight: 40, fontWeight: '800' },
+    previewCardText: { color: '#fff', fontSize: 15, fontWeight: '600', lineHeight: 22 },
 
-    // Features
-    featuresWrap: {
-        flex: 1,
-        justifyContent: 'center',
-        paddingHorizontal: 24,
-        gap: 14,
+    pillsRow: {
+        flexDirection: 'row', gap: 8, paddingHorizontal: 24,
+        marginTop: 24, flexWrap: 'wrap',
     },
-    featureRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        backgroundColor: 'rgba(255,255,255,0.04)',
-        borderWidth: 1,
-        borderColor: BORDER,
-        borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
+    pill: {
+        backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: BORDER,
+        borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7,
     },
-    featureIconWrap: {
-        width: 38,
-        height: 38,
-        borderRadius: 11,
-        backgroundColor: ACCENT_DIM,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    featureTextWrap: {
-        flex: 1,
-        gap: 2,
-    },
-    featureTitle: {
-        color: '#fff',
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    featureDesc: {
-        color: 'rgba(255,255,255,0.42)',
-        fontSize: 12.5,
-    },
+    pillText: { color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '600' },
 
-    // Footer
-    footer: {
-        paddingHorizontal: 20,
-        gap: 10,
-        alignItems: 'center',
-    },
-    signInText: {
-        color: 'rgba(255,255,255,0.35)',
-        fontSize: 13,
-    },
-    signInLink: {
-        color: ACCENT,
-        fontWeight: '600',
-    },
-    legal: {
-        color: 'rgba(255,255,255,0.22)',
-        textAlign: 'center',
-        fontSize: 11,
-        lineHeight: 17,
-        paddingHorizontal: 8,
-    },
-    legalLink: {
-        color: 'rgba(255,255,255,0.38)',
-        textDecorationLine: 'underline',
-    },
+    ctaWrap: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 24, gap: 14 },
+    ctaBtn: { borderRadius: 18, overflow: 'hidden' },
+    ctaGrad: { height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+    ctaBtnText: { color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: 0.2 },
+    legalText: { color: 'rgba(255,255,255,0.25)', textAlign: 'center', fontSize: 12 },
+    legalLink: { color: 'rgba(255,255,255,0.4)', textDecorationLine: 'underline' },
 })

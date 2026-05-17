@@ -10,10 +10,10 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: '#0d0d0d',
-        accent: '#0ea5a4',      // 🎨 BRAND: your primary accent color
-        surface: '#1a1a1a',
-        surface2: '#242424',
+        background: '#08080F',
+        accent: '#8B5CF6',      // 🎨 BRAND: Aura violet
+        surface: '#12121E',
+        surface2: '#1C1C2E',
         muted: '#6b7280',
       },
     },

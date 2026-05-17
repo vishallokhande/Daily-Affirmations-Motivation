@@ -1,172 +1,280 @@
-/**
- * Onboarding screen — runs once after first login.
- *
- * This template has a single onboarding step: collect the user's display name.
- * The step is optional (users can skip).
- *
- * To add more onboarding steps:
- *   1. Create app/(onboarding)/step2.tsx, step3.tsx, etc.
- *   2. Update this file to navigate to the next step instead of completing onboarding.
- *   3. Complete onboarding only in the last step.
+﻿/**
+ * Aura — Onboarding screen.
+ * Multi-step: name collection -> goal selection -> reminder time -> done.
  */
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
-  View, Pressable, TextInput, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator,
+  View, Pressable, StyleSheet, Dimensions, TextInput as RNTextInput,
+  ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native'
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
+import Animated, {
+  useSharedValue, useAnimatedStyle, withSpring, withTiming, Easing,
+  FadeIn, FadeOut, SlideInRight, SlideOutLeft,
+} from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '@/components/ui/Text'
-import { supabase } from '@/lib/supabase'
-import { track } from '@/lib/analytics'
-import { ACCENT, ACCENT_DIM, ACCENT_BORDER, BG, SURFACE, BORDER } from '@/lib/theme'
-import { LinearGradient } from 'expo-linear-gradient'
-import { adjustBrightness } from '@/lib/utils'
-import { Fonts } from '@/lib/typography'
+import { ACCENT, ACCENT_DIM, ACCENT_BORDER, BG, BORDER } from '@/lib/theme'
+import { USER_GOALS } from '@/lib/affirmations'
+import { completeOnboarding } from '@/lib/localAuth'
+
+const { width: SW } = Dimensions.get('window')
+const REMINDER_HOURS = [6, 7, 8, 9, 10, 12, 18, 20, 21]
+
+function formatHour(h: number) {
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  const display = h > 12 ? h - 12 : h === 0 ? 12 : h
+  return `${display}:00 ${ampm}`
+}
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets()
+  const [step, setStep] = useState(0)
+  const [name, setName] = useState('')
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([])
+  const [reminderHour, setReminderHour] = useState(8)
+  const [saving, setSaving] = useState(false)
 
-  const [displayName, setDisplayName] = useState('')
-  const [loading,     setLoading]     = useState(false)
-  const [error,       setError]       = useState<string | null>(null)
+  const progressW = useSharedValue(0)
 
-  track('onboarding_started')
+  useEffect(() => {
+    progressW.value = withTiming((step + 1) / 3, { duration: 400, easing: Easing.out(Easing.cubic) })
+  }, [step])
 
-  async function complete(name?: string) {
-    setLoading(true)
-    setError(null)
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${progressW.value * 100}%`,
+  }))
 
-    const { error: err } = await supabase.auth.updateUser({
-      data: {
-        onboarding_completed: true,
-        full_name: name?.trim() || undefined,
-      },
-    })
-
-    if (err) {
-      setLoading(false)
-      setError('Could not save. Please try again.')
-      return
-    }
-
-    // Also upsert the profiles table (best-effort, non-blocking)
-    if (name?.trim()) {
-      try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (user) {
-          await supabase
-            .from('profiles')
-            .upsert({ id: user.id, display_name: name.trim() })
-        }
-      } catch { /* profile upsert failure is non-fatal; metadata already saved above */ }
-    }
-
-    track('onboarding_completed', { skipped: !name?.trim() })
-    setLoading(false)
-    // _layout.tsx auth guard detects onboarding_completed = true and routes to (tabs)
+  const toggleGoal = (id: string) => {
+    setSelectedGoals((prev) =>
+      prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]
+    )
   }
 
+  const handleFinish = async () => {
+    setSaving(true)
+    await completeOnboarding({
+      displayName: name.trim() || undefined,
+      goals: selectedGoals,
+      reminderHour,
+    })
+    setSaving(false)
+  }
+
+  const canNext = step === 0 ? true : step === 1 ? selectedGoals.length > 0 : true
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: BG }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <View style={[s.root, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}>
-        <Animated.View entering={FadeInDown.delay(100).duration(400)} style={s.content}>
-          {/* Header */}
-          <View style={s.header}>
-            <View style={[s.iconBadge, { backgroundColor: ACCENT_DIM, borderColor: ACCENT_BORDER }]}>
-              <Text style={{ fontSize: 28 }}>👋</Text>
-            </View>
-            <Text style={s.title}>What should we call you?</Text>
-            <Text style={s.subtitle}>
-              This is optional — you can always change it later in your profile.
-            </Text>
-          </View>
+    <View style={[s.root, { paddingTop: insets.top }]}>
+      <LinearGradient
+        colors={['#08080F', '#0D0A1E', '#08080F']}
+        style={StyleSheet.absoluteFillObject}
+        pointerEvents="none"
+      />
 
-          {/* Name input */}
-          <View style={s.fieldGroup}>
-            <Text style={s.label}>YOUR NAME</Text>
-            <TextInput
-              value={displayName}
-              onChangeText={(v) => { setDisplayName(v); setError(null) }}
-              placeholder="Enter your name"
-              placeholderTextColor="rgba(255,255,255,0.18)"
-              style={s.input}
-              autoCapitalize="words"
-              returnKeyType="done"
-              onSubmitEditing={() => complete(displayName)}
-              autoFocus
-            />
-          </View>
-
-          {error ? (
-            <Animated.View entering={FadeIn.duration(180)} style={s.errorBox}>
-              <Text style={{ color: '#f87171', fontSize: 13 }}>{error}</Text>
-            </Animated.View>
-          ) : null}
-        </Animated.View>
-
-        {/* Bottom buttons */}
-        <Animated.View entering={FadeInDown.delay(300).duration(400)} style={s.buttons}>
-          <Pressable
-            onPress={() => complete(displayName)}
-            disabled={loading}
-            style={({ pressed }) => ({
-              opacity: loading ? 0.5 : pressed ? 0.85 : 1,
-              borderRadius: 16, overflow: 'hidden',
-            })}
-          >
-            <LinearGradient
-              colors={[ACCENT, adjustBrightness(ACCENT, -25)]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={s.primaryBtn}
-            >
-              {loading
-                ? <ActivityIndicator size="small" color="#fff" />
-                : <Text style={{ fontSize: 16, fontWeight: '800', color: '#fff' }}>
-                    {displayName.trim() ? 'Continue  →' : 'Get Started  →'}
-                  </Text>
-              }
-            </LinearGradient>
-          </Pressable>
-
-          <Pressable onPress={() => complete()} disabled={loading} style={{ alignItems: 'center', paddingVertical: 6 }}>
-            <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.3)' }}>Skip for now</Text>
-          </Pressable>
-        </Animated.View>
+      {/* Progress bar */}
+      <View style={s.progressTrack}>
+        <Animated.View style={[s.progressFill, progressStyle]} />
       </View>
-    </KeyboardAvoidingView>
+
+      {/* Step label */}
+      <View style={s.stepLabelRow}>
+        <Text style={s.stepLabel}>Step {step + 1} of 3</Text>
+        {step < 2 && (
+          <Pressable onPress={() => step < 2 ? setStep(step + 1) : handleFinish()} hitSlop={12}>
+            <Text style={s.skipText}>Skip</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={[s.scrollContent, { paddingBottom: insets.bottom + 100 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* ── Step 0: Name ── */}
+          {step === 0 && (
+            <Animated.View entering={SlideInRight.duration(280)} exiting={SlideOutLeft.duration(200)} key="step0">
+              <View style={s.gemRow}>
+                <LinearGradient colors={['#7c3aed', '#8B5CF6']} style={s.gem}>
+                  <Text style={s.gemEmoji}>✦</Text>
+                </LinearGradient>
+              </View>
+              <Text style={s.stepTitle}>What should we call you?</Text>
+              <Text style={s.stepSub}>Personalize your Aura experience.</Text>
+              <View style={s.inputWrap}>
+                <RNTextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Your name (optional)"
+                  placeholderTextColor="rgba(255,255,255,0.22)"
+                  style={s.input}
+                  autoFocus
+                  returnKeyType="done"
+                  maxLength={30}
+                />
+              </View>
+            </Animated.View>
+          )}
+
+          {/* ── Step 1: Goals ── */}
+          {step === 1 && (
+            <Animated.View entering={SlideInRight.duration(280)} exiting={SlideOutLeft.duration(200)} key="step1">
+              <Text style={s.stepTitle}>What do you want to work on?</Text>
+              <Text style={s.stepSub}>Pick as many as you like. We'll tailor your affirmations.</Text>
+              <View style={s.goalsGrid}>
+                {USER_GOALS.map((goal) => {
+                  const active = selectedGoals.includes(goal.id)
+                  return (
+                    <Pressable
+                      key={goal.id}
+                      onPress={() => toggleGoal(goal.id)}
+                      style={[s.goalCard, active && s.goalCardActive]}
+                    >
+                      <Text style={s.goalEmoji}>{goal.emoji}</Text>
+                      <Text style={[s.goalLabel, active && s.goalLabelActive]}>{goal.label}</Text>
+                      <Text style={s.goalDesc}>{goal.description}</Text>
+                      {active && (
+                        <Animated.View entering={FadeIn.duration(150)} style={s.goalCheck}>
+                          <Text style={s.goalCheckText}>✓</Text>
+                        </Animated.View>
+                      )}
+                    </Pressable>
+                  )
+                })}
+              </View>
+            </Animated.View>
+          )}
+
+          {/* ── Step 2: Reminder ── */}
+          {step === 2 && (
+            <Animated.View entering={SlideInRight.duration(280)} exiting={SlideOutLeft.duration(200)} key="step2">
+              <View style={s.gemRow}>
+                <LinearGradient colors={['#d97706', '#F59E0B']} style={s.gem}>
+                  <Text style={s.gemEmoji}>🌅</Text>
+                </LinearGradient>
+              </View>
+              <Text style={s.stepTitle}>When should we remind you?</Text>
+              <Text style={s.stepSub}>A daily nudge keeps you consistent.</Text>
+              <View style={s.reminderGrid}>
+                {REMINDER_HOURS.map((h) => (
+                  <Pressable
+                    key={h}
+                    onPress={() => setReminderHour(h)}
+                    style={[s.reminderChip, reminderHour === h && s.reminderChipActive]}
+                  >
+                    <Text style={[s.reminderText, reminderHour === h && s.reminderTextActive]}>
+                      {formatHour(h)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </Animated.View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* Bottom CTA */}
+      <View style={[s.bottomCta, { paddingBottom: insets.bottom + 16 }]}>
+        <Pressable
+          onPress={() => {
+            if (step < 2) { setStep(step + 1) } else { handleFinish() }
+          }}
+          disabled={!canNext || saving}
+          style={({ pressed }) => [
+            s.nextBtn,
+            (!canNext || saving) && { opacity: 0.45 },
+            pressed && { transform: [{ scale: 0.98 }] },
+          ]}
+        >
+          <LinearGradient
+            colors={['#7c3aed', '#8B5CF6', '#a855f7']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            style={s.nextGrad}
+          >
+            <Text style={s.nextText}>
+              {step < 2 ? 'Continue  →' : saving ? 'Setting up…' : 'Start My Journey  ✦'}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+      </View>
+    </View>
   )
 }
 
-// adjustBrightness imported from @/lib/utils
-
 const s = StyleSheet.create({
-  root: { flex: 1, paddingHorizontal: 24 },
-  content: { flex: 1, gap: 24, justifyContent: 'center' },
-  header: { gap: 12, alignItems: 'center', paddingBottom: 8 },
-  iconBadge: {
-    width: 80, height: 80, borderRadius: 24,
-    borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
-  },
-  title:    { fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: -0.5, textAlign: 'center' },
-  subtitle: { fontSize: 14, color: 'rgba(255,255,255,0.38)', textAlign: 'center', lineHeight: 21, maxWidth: 280 },
+  root: { flex: 1, backgroundColor: BG },
 
-  fieldGroup: { gap: 8 },
-  label: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)' },
+  progressTrack: {
+    height: 3, backgroundColor: 'rgba(255,255,255,0.08)', marginHorizontal: 24, borderRadius: 99,
+  },
+  progressFill: {
+    height: '100%', borderRadius: 99,
+    backgroundColor: ACCENT,
+  },
+
+  stepLabelRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 24, paddingVertical: 12,
+  },
+  stepLabel: { color: 'rgba(255,255,255,0.35)', fontSize: 12, fontWeight: '600' },
+  skipText: { color: 'rgba(255,255,255,0.35)', fontSize: 13 },
+
+  scrollContent: { paddingHorizontal: 24, paddingTop: 12, flexGrow: 1 },
+
+  gemRow: { marginBottom: 20 },
+  gem: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  gemEmoji: { fontSize: 24 },
+
+  stepTitle: { color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.6, lineHeight: 34, marginBottom: 8 },
+  stepSub: { color: 'rgba(255,255,255,0.42)', fontSize: 15, lineHeight: 22, marginBottom: 28 },
+
+  inputWrap: { marginTop: 8 },
   input: {
-    height: 52, backgroundColor: 'rgba(255,255,255,0.07)',
+    height: 54, backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1, borderColor: BORDER, borderRadius: 16,
+    paddingHorizontal: 18, color: '#fff', fontSize: 17,
+  },
+
+  goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  goalCard: {
+    width: (SW - 60) / 2,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1, borderColor: BORDER, borderRadius: 18,
+    padding: 16, gap: 4,
+  },
+  goalCardActive: {
+    backgroundColor: ACCENT_DIM, borderColor: ACCENT_BORDER,
+  },
+  goalEmoji: { fontSize: 24, marginBottom: 4 },
+  goalLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '700' },
+  goalLabelActive: { color: '#fff' },
+  goalDesc: { color: 'rgba(255,255,255,0.35)', fontSize: 11, lineHeight: 15 },
+  goalCheck: {
+    position: 'absolute', top: 10, right: 10,
+    width: 20, height: 20, borderRadius: 999,
+    backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center',
+  },
+  goalCheckText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+
+  reminderGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  reminderChip: {
+    paddingHorizontal: 16, paddingVertical: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1, borderColor: BORDER, borderRadius: 14,
-    paddingHorizontal: 18, color: '#fff', fontSize: 16,
-    fontFamily: Fonts.regular,
   },
-  errorBox: {
-    backgroundColor: 'rgba(248,113,113,0.08)', borderRadius: 8,
-    borderWidth: 1, borderColor: 'rgba(248,113,113,0.2)',
-    paddingHorizontal: 14, paddingVertical: 10,
+  reminderChipActive: {
+    backgroundColor: ACCENT_DIM, borderColor: ACCENT_BORDER,
   },
-  buttons:    { gap: 12 },
-  primaryBtn: { height: 56, alignItems: 'center', justifyContent: 'center' },
+  reminderText: { color: 'rgba(255,255,255,0.5)', fontSize: 14, fontWeight: '600' },
+  reminderTextActive: { color: ACCENT },
+
+  bottomCta: {
+    paddingHorizontal: 24, paddingTop: 12,
+    backgroundColor: 'rgba(8,8,15,0.95)',
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)',
+  },
+  nextBtn: { borderRadius: 18, overflow: 'hidden' },
+  nextGrad: { height: 58, alignItems: 'center', justifyContent: 'center' },
+  nextText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.1 },
 })

@@ -1,187 +1,142 @@
-import { useMemo, useState, useEffect } from 'react'
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native'
+﻿/**
+ * Aura — Favorites screen
+ */
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native'
+import Animated, { FadeIn, FadeInDown, FadeOut, Layout } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
+import { router } from 'expo-router'
+import { Heart, Trash2, Sparkles } from 'lucide-react-native'
 import { Text } from '@/components/ui/Text'
-import { Card } from '@/components/ui/Card'
-import {
-    ACCENT,
-    BG,
-    BORDER,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    TEXT_TERTIARY,
-} from '@/lib/theme'
-import { TAB_BAR_CLEARANCE } from '@/components/TabBar'
-import { useNotifications } from '@/hooks/useNotifications'
-import type { NotificationItem } from '@/lib/mockData'
+import { BG, BORDER, SURFACE, TAB_HEIGHT } from '@/lib/theme'
+import { CATEGORIES } from '@/lib/affirmations'
+import { useFavorites } from '@/hooks/useAffirmations'
 
-type TabType = 'all' | 'unread'
+export default function FavoritesScreen() {
+  const insets = useSafeAreaInsets()
+  const { favoriteAffirmations, toggle, loading } = useFavorites()
 
-export default function ActivityScreen() {
-    const insets = useSafeAreaInsets()
-    const [activeTab, setActiveTab] = useState<TabType>('all')
-    const { data: remoteItems = [] } = useNotifications()
-    const [items, setItems] = useState<NotificationItem[]>(remoteItems)
+  if (loading) return <View style={s.root} />
 
-    // Sync local state when remote data arrives
-    useEffect(() => {
-        if (remoteItems.length > 0) setItems(remoteItems)
-    }, [remoteItems])
+  return (
+    <View style={[s.root, { paddingTop: insets.top }]}>
+      <LinearGradient
+        colors={['#08080F', '#0D0A1E', '#08080F']}
+        style={StyleSheet.absoluteFillObject}
+        pointerEvents="none"
+      />
 
-    const visibleItems = useMemo(() => {
-        if (activeTab === 'all') return items
-        return items.filter((item) => !item.read)
-    }, [activeTab, items])
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[s.scroll, { paddingBottom: TAB_HEIGHT + 24 }]}
+      >
+        <View style={s.header}>
+          <Text style={s.title}>Favorites</Text>
+          <Text style={s.sub}>{favoriteAffirmations.length} saved affirmation{favoriteAffirmations.length !== 1 ? 's' : ''}</Text>
+        </View>
 
-    const unreadCount = useMemo(() => items.filter((item) => !item.read).length, [items])
-
-    const markAllRead = () => {
-        setItems((prev) => prev.map((item) => ({ ...item, read: true })))
-    }
-
-    const toggleRead = (id: string) => {
-        setItems((prev) => prev.map((item) => item.id === id ? { ...item, read: !item.read } : item))
-    }
-
-    return (
-        <ScrollView
-            style={{ flex: 1, backgroundColor: BG }}
-            contentContainerStyle={[s.container, { paddingTop: insets.top + 16, paddingBottom: TAB_BAR_CLEARANCE + 16 }]}
-            showsVerticalScrollIndicator={false}
-        >
-            <View style={s.header}>
-                <View>
-                    <Text style={s.title}>Activity</Text>
-                    <Text style={s.subtitle}>Product updates, team events, and billing alerts.</Text>
-                </View>
-
-                <Pressable onPress={markAllRead} style={({ pressed }) => [s.markAllBtn, pressed && { opacity: 0.75 }]}
+        {favoriteAffirmations.length === 0 ? (
+          <Animated.View entering={FadeIn.duration(400)} style={s.emptyState}>
+            <LinearGradient
+              colors={['#1e1b4b', '#7c3aed']}
+              style={s.emptyIcon}
+            >
+              <Heart size={32} color="rgba(255,255,255,0.7)" strokeWidth={1.5} />
+            </LinearGradient>
+            <Text style={s.emptyTitle}>No favorites yet</Text>
+            <Text style={s.emptySub}>
+              Tap the heart on any affirmation to save it here for quick access.
+            </Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/explore')}
+              style={({ pressed }) => [s.emptyBtn, pressed && { opacity: 0.8 }]}
+            >
+              <LinearGradient
+                colors={['#7c3aed', '#a855f7']}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                style={s.emptyBtnGrad}
+              >
+                <Sparkles size={15} color="#fff" />
+                <Text style={s.emptyBtnText}>Explore Affirmations</Text>
+              </LinearGradient>
+            </Pressable>
+          </Animated.View>
+        ) : (
+          <View style={s.list}>
+            {favoriteAffirmations.map((aff, i) => {
+              const cat = CATEGORIES.find((c) => c.id === aff.categoryId)
+              return (
+                <Animated.View
+                  key={aff.id}
+                  entering={FadeInDown.delay(i * 50).duration(300)}
+                  exiting={FadeOut.duration(200)}
+                  layout={Layout.springify()}
+                  style={s.card}
                 >
-                    <Text style={s.markAllText}>Mark all read</Text>
-                </Pressable>
-            </View>
-
-            <View style={s.segmentRow}>
-                <Pressable
-                    onPress={() => setActiveTab('all')}
-                    style={[s.segmentItem, activeTab === 'all' && s.segmentItemActive]}
-                >
-                    <Text style={[s.segmentText, activeTab === 'all' && s.segmentTextActive]}>All ({items.length})</Text>
-                </Pressable>
-                <Pressable
-                    onPress={() => setActiveTab('unread')}
-                    style={[s.segmentItem, activeTab === 'unread' && s.segmentItemActive]}
-                >
-                    <Text style={[s.segmentText, activeTab === 'unread' && s.segmentTextActive]}>Unread ({unreadCount})</Text>
-                </Pressable>
-            </View>
-
-            {visibleItems.length === 0 ? (
-                <Card style={s.emptyCard}>
-                    <Text style={s.emptyTitle}>You are all caught up</Text>
-                    <Text style={s.emptySub}>New alerts and updates will appear here.</Text>
-                </Card>
-            ) : (
-                <Card style={s.listCard}>
-                    {visibleItems.map((item, index) => (
-                        <Pressable
-                            key={item.id}
-                            onPress={() => toggleRead(item.id)}
-                            style={[s.row, index < visibleItems.length - 1 && s.rowDivider]}
-                        >
-                            <View style={[s.iconWrap, item.read && s.iconWrapMuted]}>
-                                <Ionicons name={categoryIcon(item.category)} size={14} color={item.read ? TEXT_SECONDARY : ACCENT} />
-                            </View>
-
-                            <View style={{ flex: 1 }}>
-                                <Text style={[s.rowTitle, item.read && s.rowTitleMuted]}>{item.title}</Text>
-                                <Text style={s.rowBody}>{item.body}</Text>
-                                <Text style={s.rowTime}>{item.timeAgo}</Text>
-                            </View>
-
-                            {!item.read && <View style={s.unreadDot} />}
-                        </Pressable>
-                    ))}
-                </Card>
-            )}
-        </ScrollView>
-    )
-}
-
-function categoryIcon(category: 'billing' | 'system' | 'product' | 'team') {
-    switch (category) {
-        case 'billing':
-            return 'wallet-outline'
-        case 'system':
-            return 'server-outline'
-        case 'product':
-            return 'sparkles-outline'
-        case 'team':
-            return 'people-outline'
-        default:
-            return 'ellipse-outline'
-    }
+                  <LinearGradient
+                    colors={[cat?.gradient[0] ?? '#1e1b4b', cat?.gradient[1] ?? '#7c3aed']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                    style={s.cardAccent}
+                  />
+                  <View style={s.cardBody}>
+                    <View style={s.cardTop}>
+                      <View style={s.catBadge}>
+                        <Text style={s.catEmoji}>{cat?.emoji}</Text>
+                        <Text style={s.catName}>{cat?.name}</Text>
+                      </View>
+                      <Pressable
+                        onPress={() => toggle(aff.id)}
+                        hitSlop={10}
+                        style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+                      >
+                        <Trash2 size={16} color="rgba(255,255,255,0.3)" />
+                      </Pressable>
+                    </View>
+                    <Text style={s.affText}>{aff.text}</Text>
+                  </View>
+                </Animated.View>
+              )
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  )
 }
 
 const s = StyleSheet.create({
-    container: { paddingHorizontal: 20, gap: 12 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' },
-    title: { fontSize: 24, fontWeight: '800', color: TEXT_PRIMARY, letterSpacing: -0.5 },
-    subtitle: { marginTop: 3, fontSize: 13, color: TEXT_SECONDARY },
-    markAllBtn: {
-        borderWidth: 1,
-        borderColor: BORDER,
-        backgroundColor: 'rgba(255,255,255,0.05)',
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        borderRadius: 9,
-    },
-    markAllText: { fontSize: 12, color: TEXT_PRIMARY, fontWeight: '600' },
-    segmentRow: {
-        flexDirection: 'row',
-        backgroundColor: 'rgba(255,255,255,0.05)',
-        borderWidth: 1,
-        borderColor: BORDER,
-        borderRadius: 11,
-        padding: 3,
-    },
-    segmentItem: {
-        flex: 1,
-        borderRadius: 8,
-        alignItems: 'center',
-        paddingVertical: 7,
-    },
-    segmentItemActive: {
-        backgroundColor: 'rgba(255,255,255,0.14)',
-    },
-    segmentText: { fontSize: 12, color: TEXT_SECONDARY, fontWeight: '600' },
-    segmentTextActive: { color: TEXT_PRIMARY },
-    emptyCard: { alignItems: 'center', gap: 5, paddingVertical: 26 },
-    emptyTitle: { fontSize: 15, color: TEXT_PRIMARY, fontWeight: '700' },
-    emptySub: { fontSize: 13, color: TEXT_SECONDARY },
-    listCard: { paddingVertical: 2, paddingHorizontal: 0 },
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 12, paddingVertical: 11 },
-    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: BORDER },
-    iconWrap: {
-        width: 28,
-        height: 28,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 1,
-        backgroundColor: 'rgba(255,255,255,0.10)',
-    },
-    iconWrapMuted: { backgroundColor: 'rgba(255,255,255,0.05)' },
-    rowTitle: { fontSize: 13.5, color: TEXT_PRIMARY, fontWeight: '700' },
-    rowTitleMuted: { color: TEXT_SECONDARY },
-    rowBody: { marginTop: 1, fontSize: 12.5, lineHeight: 18, color: TEXT_SECONDARY },
-    rowTime: { marginTop: 5, fontSize: 11, color: TEXT_TERTIARY },
-    unreadDot: {
-        width: 7,
-        height: 7,
-        borderRadius: 999,
-        marginTop: 6,
-        backgroundColor: ACCENT,
-    },
+  root: { flex: 1, backgroundColor: BG },
+  scroll: { paddingHorizontal: 20, paddingTop: 8, flexGrow: 1 },
+
+  header: { marginBottom: 20 },
+  title: { color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+  sub: { color: 'rgba(255,255,255,0.4)', fontSize: 14, marginTop: 4 },
+
+  emptyState: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    paddingTop: 80, gap: 16,
+  },
+  emptyIcon: {
+    width: 80, height: 80, borderRadius: 24,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  emptyTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  emptySub: { color: 'rgba(255,255,255,0.4)', fontSize: 14, textAlign: 'center', lineHeight: 21, maxWidth: 280 },
+  emptyBtn: { borderRadius: 14, overflow: 'hidden', marginTop: 8 },
+  emptyBtnGrad: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14 },
+  emptyBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+
+  list: { gap: 12 },
+  card: {
+    backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER,
+    borderRadius: 18, overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  cardAccent: { width: 4 },
+  cardBody: { flex: 1, padding: 16, gap: 10 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  catBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  catEmoji: { fontSize: 14 },
+  catName: { color: 'rgba(255,255,255,0.45)', fontSize: 12, fontWeight: '600' },
+  affText: { color: 'rgba(255,255,255,0.82)', fontSize: 14, lineHeight: 21 },
 })
